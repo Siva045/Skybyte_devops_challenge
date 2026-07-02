@@ -21,4 +21,4 @@ def healthz():
 
 if __name__ == "__main__":
     # Bind to 0.0.0.0 so the container can be reached from outside.
-    app.run(host="0.0.0.0", port=80)
+    app.run(host="0.0.0.0", port=8080)
