@@ -19,7 +19,7 @@ resource "kubernetes_resource_quota" "memory" {
 
 resource "kubernetes_secret" "api_token" {
   metadata {
-    name      = "api-token"
+    name      = "skybyte-secret"
     namespace = kubernetes_namespace.this.metadata[0].name
   }
 
