@@ -1,19 +1,52 @@
 #!/usr/bin/env bash
-# setup.sh — local deployment helper
-#
-# Builds the image, applies Terraform, installs/upgrades the Helm release.
+
+set -euo pipefail
+
+echo "======================================"
+echo " Skybyte DevOps Setup"
+echo "======================================"
+
+# Check required tools
+for cmd in docker kubectl helm terraform kind; do
+  if ! command -v "$cmd" >/dev/null 2>&1; then
+    echo "Error: $cmd is not installed."
+    exit 1
+  fi
+done
+
+echo "✓ Required tools are installed"
+
+# Verify Kind cluster
+kubectl cluster-info >/dev/null 2>&1 || {
+  echo "Error: Kubernetes cluster is not reachable."
+  exit 1
+}
+
+echo "✓ Kubernetes cluster is reachable"
 
 echo "==> Building Docker image"
 docker build -t skybyte/app:latest .
 
+echo "==> Validating Terraform"
+terraform -chdir=terraform init -backend=false
+terraform -chdir=terraform validate
+
 echo "==> Applying Terraform"
-cd terraform
-terraform init
-terraform apply -auto-approve
-cd ..
+terraform -chdir=terraform apply -auto-approve
 
-echo "==> Installing Helm chart"
+echo "==> Linting Helm chart"
+helm lint helm/skybyte-app
+
+echo "==> Deploying application"
 helm upgrade --install skybyte-app helm/skybyte-app \
-  --namespace devops-challenge
+  --namespace devops-challenge \
+  --create-namespace
 
-echo "==> Done"
+echo "==> Waiting for deployment"
+kubectl rollout status deployment/skybyte-app \
+  -n devops-challenge \
+  --timeout=120s
+
+echo "======================================"
+echo " Deployment completed successfully"
+echo "======================================"
