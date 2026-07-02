@@ -22,6 +22,8 @@ spec:
 
     spec:
       terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
 
       containers:
         - name: app
