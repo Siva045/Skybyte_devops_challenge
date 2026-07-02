@@ -2,40 +2,60 @@ name: CI
 
 on:
   push:
+    branches:
+      - main
   pull_request:
 
 jobs:
-  lint-and-build:
+  validate:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Set up Python
+      - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.9'
+          python-version: "3.13"
 
-      - name: Install flake8
-        run: pip install flake8
+      - name: Install Python Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r app/requirements.txt
+          pip install pytest ruff
 
-      - name: Lint Python
-        run: flake8 app/ --exclude=app/* --exit-zero
+      - name: Run Ruff Lint
+        run: ruff check app/
 
-      - name: Set up Helm
+      - name: Run Unit Tests
+        run: pytest app/tests
+
+      - name: Setup Helm
         uses: azure/setup-helm@v4
 
-      - name: Helm lint
-        run: helm lint helm/skybyte-app || true
+      - name: Helm Lint
+        run: helm lint helm/skybyte-app
 
-      - name: Set up Terraform
+      - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
 
-      - name: Terraform validate
-        run: |
-          cd terraform
-          terraform init -backend=false
-          terraform validate || true
+      - name: Terraform Format Check
+        run: terraform -chdir=terraform fmt -check
 
-      - name: Build Docker image
+      - name: Terraform Init
+        run: terraform -chdir=terraform init -backend=false
+
+      - name: Terraform Validate
+        run: terraform -chdir=terraform validate
+
+      - name: Build Docker Image
         run: docker build -t skybyte/app:ci .
+
+      - name: Run Trivy Scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: skybyte/app:ci
+          format: table
+          exit-code: "1"
+          severity: HIGH,CRITICAL
